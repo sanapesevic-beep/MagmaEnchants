@@ -1,0 +1,14 @@
+name: MagmaEnchants
+version: 1.0.0
+main: ru.magmaworld.magmaenchants.MagmaEnchants
+api-version: '1.21'
+author: MagmaWorld
+commands:
+  magmaenchant:
+    description: Выдача кастомных книг зачарований
+    permission: magmaenchants.admin
+    usage: /magmaenchant give <игрок> <чар> <уровень>
+  setfilter:
+    description: Настройка фильтра ресурсов для зачарования Фильтр
+    usage: /setfilter <предмет/clear/list>
+    
