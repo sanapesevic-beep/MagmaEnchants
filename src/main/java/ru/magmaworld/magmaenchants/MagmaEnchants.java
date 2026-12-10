@@ -23,7 +23,9 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.FurnaceRecipe;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -38,35 +40,37 @@ import java.util.*;
 public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
 
     public enum CustomEnchant {
-        TRENCH("trench", "Траншея", 2, "pickaxe,shovel"),
-        MAGNET("magnet", "Магнит", 1, "pickaxe,shovel,axe,hoe"),
-        MOB_MAGNET("mob_magnet", "Магнитчик", 1, "sword"),
-        LAVA_WALKER("lava_walker", "Лаваход", 1, "boots"),
-        FILTER("filter", "Фильтр", 1, "sword,pickaxe,axe,shovel,hoe"),
-        DROP_MULT("drop_mult", "Умножитель дропа", 3, "hoe"),
-        SMELTER("smelter", "Плавитель", 1, "pickaxe,shovel,axe"),
-        WARNER("warner", "Предупреждатель", 1, "pickaxe,shovel,axe,hoe"),
-        UNBREAKABLE("unbreakable", "Нерушимый", 1, "helmet,chestplate,leggings,boots"),
-        LAVA_LOVER("lava_lover", "Любитель лавы", 1, "helmet,chestplate,leggings,boots"),
-        NIGHT_VISION("night_vision", "Ночное зрение", 1, "helmet"),
-        HASTE("haste", "Спешка", 2, "pickaxe,shovel,axe"),
-        SPEED("speed", "Скоростной", 3, "boots"),
-        AUTO_PLANTER("auto_planter", "Авто-посадчик", 1, "hoe"),
-        EXPERIENCED("experienced", "Опытный", 3, "pickaxe"),
-        MOB_EXP("mob_exp", "Опытный мобства", 1, "sword"),
-        PATRON("patron", "Покровитель", 1, "sword"),
-        WITHER("wither", "Иссушитель", 1, "sword");
+        TRENCH("trench", "Траншея", 2, "pickaxe,shovel", NamedTextColor.GOLD),
+        MAGNET("magnet", "Магнит", 1, "pickaxe,shovel,axe,hoe", NamedTextColor.YELLOW),
+        MOB_MAGNET("mob_magnet", "Магнитчик", 1, "sword", NamedTextColor.LIGHT_PURPLE),
+        LAVA_WALKER("lava_walker", "Лаваход", 1, "boots", NamedTextColor.RED),
+        FILTER("filter", "Фильтр", 1, "sword,pickaxe,axe,shovel,hoe", NamedTextColor.AQUA),
+        DROP_MULT("drop_mult", "Умножитель дропа", 3, "hoe", NamedTextColor.GREEN),
+        SMELTER("smelter", "Плавитель", 1, "pickaxe,shovel,axe", NamedTextColor.GOLD),
+        WARNER("warner", "Предупреждатель", 1, "pickaxe,shovel,axe,hoe", NamedTextColor.RED),
+        UNBREAKABLE("unbreakable", "Нерушимый", 1, "helmet,chestplate,leggings,boots", NamedTextColor.BLUE),
+        LAVA_LOVER("lava_lover", "Любитель лавы", 1, "helmet,chestplate,leggings,boots", NamedTextColor.GOLD),
+        NIGHT_VISION("night_vision", "Ночное зрение", 1, "helmet", NamedTextColor.DARK_AQUA),
+        HASTE("haste", "Спешка", 2, "pickaxe,shovel,axe", NamedTextColor.YELLOW),
+        SPEED("speed", "Скоростной", 3, "boots", NamedTextColor.AQUA),
+        AUTO_PLANTER("auto_planter", "Авто-посадчик", 1, "hoe", NamedTextColor.GREEN),
+        EXPERIENCED("experienced", "Опытный", 3, "pickaxe", NamedTextColor.GREEN),
+        MOB_EXP("mob_exp", "Опытный мобства", 1, "sword", NamedTextColor.LIGHT_PURPLE),
+        PATRON("patron", "Покровитель", 1, "sword", NamedTextColor.DARK_GREEN),
+        WITHER("wither", "Иссушитель", 1, "sword", NamedTextColor.DARK_PURPLE);
 
         public final String id;
         public final String displayName;
         public final int maxLevel;
         public final String allowedTypes;
+        public final NamedTextColor color;
 
-        CustomEnchant(String id, String displayName, int maxLevel, String allowedTypes) {
+        CustomEnchant(String id, String displayName, int maxLevel, String allowedTypes, NamedTextColor color) {
             this.id = id;
             this.displayName = displayName;
             this.maxLevel = maxLevel;
             this.allowedTypes = allowedTypes;
+            this.color = color;
         }
 
         public static CustomEnchant byId(String id) {
@@ -86,15 +90,18 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
     }
 
     private final Map<UUID, Set<Material>> playerFilters = new HashMap<>();
+    private final Map<Material, Material> smeltCache = new HashMap<>();
     private final Set<Location> breakingBlocks = new HashSet<>();
     private final Random random = new Random();
 
     @Override
     public void onEnable() {
+        loadSmeltRecipes();
         Bukkit.getPluginManager().registerEvents(this, this);
         getCommand("magmaenchant").setExecutor(this);
         getCommand("magmaenchant").setTabCompleter(this);
         getCommand("setfilter").setExecutor(this);
+        getCommand("setfilter").setTabCompleter(this);
 
         new BukkitRunnable() {
             @Override
@@ -104,6 +111,27 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
                 }
             }
         }.runTaskTimer(this, 20L, 40L);
+    }
+
+    private void loadSmeltRecipes() {
+        Iterator<Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            Recipe recipe = it.next();
+            if (recipe instanceof FurnaceRecipe fr) {
+                Material input = fr.getInputChoice().getItemStack().getType();
+                Material result = fr.getResult().getType();
+                if (input != Material.AIR && result != Material.AIR) {
+                    smeltCache.put(input, result);
+                }
+            }
+        }
+        smeltCache.put(Material.RAW_IRON, Material.IRON_INGOT);
+        smeltCache.put(Material.RAW_GOLD, Material.GOLD_INGOT);
+        smeltCache.put(Material.RAW_COPPER, Material.COPPER_INGOT);
+        smeltCache.put(Material.ANCIENT_DEBRIS, Material.NETHERITE_SCRAP);
+        smeltCache.put(Material.COBBLESTONE, Material.STONE);
+        smeltCache.put(Material.SAND, Material.GLASS);
+        smeltCache.put(Material.RED_SAND, Material.GLASS);
     }
 
     private void applyPassiveEffects(Player p) {
@@ -133,12 +161,10 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         if (speedLvl > 0) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, speedLvl - 1, true, false));
         }
-    }
-      @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+            }
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Block block = event.getBlock();
-        if (breakingBlocks.contains(block.getLocation())) return;
-
         Player p = event.getPlayer();
         ItemStack tool = p.getInventory().getItemInMainHand();
         if (tool.getType() == Material.AIR) return;
@@ -150,7 +176,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             return;
         }
 
-        // 14. Авто-посадчик (не ломает незрелые культуры, а зрелые пересаживает)
+        // 14. Авто-посадчик
         if (getEnchantLevel(tool, CustomEnchant.AUTO_PLANTER) > 0 && block.getBlockData() instanceof Ageable ageable) {
             if (ageable.getAge() < ageable.getMaximumAge()) {
                 event.setCancelled(true);
@@ -164,9 +190,9 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             }, 2L);
         }
 
-        // 1. Траншея 1 (3x3 = 9 блоков) и Траншея 2 (3x3x2 = 18 блоков)
+        // 1. Траншея 1 (9 блоков) и Траншея 2 (18 блоков)
         int trenchLvl = getEnchantLevel(tool, CustomEnchant.TRENCH);
-        if (trenchLvl > 0) {
+        if (trenchLvl > 0 && !breakingBlocks.contains(block.getLocation())) {
             List<Block> blocksToBreak = getTrenchBlocks(block, p, trenchLvl);
             for (Block b : blocksToBreak) {
                 if (b.equals(block)) continue;
@@ -177,13 +203,14 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             }
         }
 
-        // 15. Опытный (умножение опыта с руд на кирке: 20%, 30%, 40%)
+        // 15. Опытный (умножение опыта: 20%, 30%, 40%)
         int expLvl = getEnchantLevel(tool, CustomEnchant.EXPERIENCED);
         if (expLvl > 0 && event.getExpToDrop() > 0) {
             double mult = 1.0 + (0.1 + expLvl * 0.1);
             event.setExpToDrop((int) Math.ceil(event.getExpToDrop() * mult));
         }
 
+        // 2. Магнит (100% сбор, если инструмент подходит к блоку), 7. Плавитель (100% плавка), 5. Фильтр, 6. Умножитель
         boolean hasMagnet = getEnchantLevel(tool, CustomEnchant.MAGNET) > 0 && block.isPreferredTool(tool);
         boolean hasSmelter = getEnchantLevel(tool, CustomEnchant.SMELTER) > 0;
         boolean hasFilter = getEnchantLevel(tool, CustomEnchant.FILTER) > 0;
@@ -199,22 +226,22 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             for (ItemStack drop : drops) {
                 ItemStack processed = drop.clone();
 
-                // 7. Плавитель
-                if (hasSmelter) {
-                    processed.setType(smeltMaterial(processed.getType()));
+                // 7. Плавитель (100% переплавка через все рецепты печи)
+                if (hasSmelter && smeltCache.containsKey(processed.getType())) {
+                    processed.setType(smeltCache.get(processed.getType()));
                 }
 
-                // 6. Умножитель дропа на грядках
+                // 6. Умножитель дропа
                 if (multChance > 0 && block.getBlockData() instanceof Ageable && random.nextInt(100) < multChance) {
                     processed.setAmount(processed.getAmount() * 2);
                 }
 
-                // 5. Фильтр
+                // 5. Фильтр (удаляет предмет из дропа, если он в чёрном списке)
                 if (hasFilter && filtered.contains(processed.getType())) {
                     continue;
                 }
 
-                // 2. Магнит (в инвентарь, если предмет подходит для блока)
+                // 2. Магнит (100% перенос в инвентарь)
                 if (hasMagnet) {
                     HashMap<Integer, ItemStack> left = p.getInventory().addItem(processed);
                     for (ItemStack item : left.values()) {
@@ -254,22 +281,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         return list;
     }
 
-    private Material smeltMaterial(Material mat) {
-        return switch (mat) {
-            case COBBLESTONE -> Material.STONE;
-            case SAND, RED_SAND -> Material.GLASS;
-            case RAW_IRON, IRON_ORE, DEEPSLATE_IRON_ORE -> Material.IRON_INGOT;
-            case RAW_GOLD, GOLD_ORE, DEEPSLATE_GOLD_ORE -> Material.GOLD_INGOT;
-            case RAW_COPPER, COPPER_ORE, DEEPSLATE_COPPER_ORE -> Material.COPPER_INGOT;
-            case ANCIENT_DEBRIS -> Material.NETHERITE_SCRAP;
-            case CLAY_BALL -> Material.BRICK;
-            case NETHERRACK -> Material.NETHER_BRICK;
-            case OAK_LOG, BIRCH_LOG, SPRUCE_LOG, JUNGLE_LOG, ACACIA_LOG, DARK_OAK_LOG -> Material.CHARCOAL;
-            default -> mat;
-        };
-    }
-
-    // 4. Лаваход на ботинки (превращает лаву вокруг ног в обсидиан)
+    // 4. Лаваход на ботинки
     @EventHandler
     public void onPlayerMove(PlayerMoveEvent event) {
         if (event.getFrom().getBlockX() == event.getTo().getBlockX() &&
@@ -341,7 +353,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         }
     }
 
-    // 8. Предупреждатель (уведомление на 3 прочности) и 9. Нерушимый (-25% поломки брони)
+    // 8. Предупреждатель и 9. Нерушимый (-25% поломки брони)
     @EventHandler(ignoreCancelled = true)
     public void onItemDamage(PlayerItemDamageEvent event) {
         ItemStack item = event.getItem();
@@ -366,8 +378,8 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             return (item.getType().getMaxDurability() - dmg.getDamage()) <= 3;
         }
         return false;
-                                                                }
-      // Стол зачарований (шанс 15% на кастомный чар при зачаровании на 20+ уровень)
+    }
+        // Стол зачарований
     @EventHandler(ignoreCancelled = true)
     public void onEnchantItem(EnchantItemEvent event) {
         if (event.getExpLevelCost() < 20 || random.nextInt(100) >= 15) return;
@@ -387,13 +399,14 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         if (item.getType() == Material.BOOK) {
             ItemStack customBook = createEnchantedBook(chosen, lvl);
             event.getEnchanter().getInventory().addItem(customBook);
-            event.getEnchanter().sendMessage(Component.text("Вам повезло! Вы получили книгу: " + chosen.displayName, NamedTextColor.GOLD));
+            event.getEnchanter().sendMessage(Component.text("Вам повезло! Вы получили книгу: ", NamedTextColor.GOLD)
+                    .append(Component.text(chosen.displayName, chosen.color)));
         } else {
             addCustomEnchant(item, chosen, lvl);
         }
     }
 
-    // Наковальня (соединение книг 1+1=2, 2+2=3 и наложение книг на предметы)
+    // Наковальня
     @EventHandler
     public void onPrepareAnvil(PrepareAnvilEvent event) {
         ItemStack first = event.getInventory().getItem(0);
@@ -457,7 +470,9 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
     public ItemStack createEnchantedBook(CustomEnchant ce, int level) {
         ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
         ItemMeta meta = book.getItemMeta();
-        meta.displayName(Component.text("Книга зачарования: " + ce.displayName, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+        meta.displayName(Component.text("Книга зачарования: ", NamedTextColor.WHITE)
+                .append(Component.text(ce.displayName, ce.color, TextDecoration.BOLD))
+                .decoration(TextDecoration.ITALIC, false));
         meta.getPersistentDataContainer().set(getKey(ce), PersistentDataType.INTEGER, level);
         updateLore(meta);
         book.setItemMeta(meta);
@@ -471,12 +486,13 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             int lvl = pdc.getOrDefault(getKey(ce), PersistentDataType.INTEGER, 0);
             if (lvl > 0) {
                 String roman = ce.maxLevel == 1 ? "" : (lvl == 1 ? " I" : (lvl == 2 ? " II" : " III"));
-                lore.add(Component.text(ce.displayName + roman, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+                lore.add(Component.text("✦ " + ce.displayName + roman, ce.color).decoration(TextDecoration.ITALIC, false));
             }
         }
         meta.lore(lore);
     }
-      @Override
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("setfilter")) {
             if (!(sender instanceof Player p)) return true;
@@ -494,9 +510,9 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
                 p.sendMessage(Component.text("В фильтре: " + set, NamedTextColor.AQUA));
                 return true;
             }
-            Material mat = Material.matchMaterial(args[0]);
+            Material mat = Material.matchMaterial(args[0].toUpperCase());
             if (mat == null) {
-                p.sendMessage(Component.text("Неизвестный предмет! Укажите ID на английском (например: COBBLESTONE, DIRT, GRANITE).", NamedTextColor.RED));
+                p.sendMessage(Component.text("Неизвестный предмет! Начните вводить название и нажмите Tab (например: COBBLESTONE, DIRT).", NamedTextColor.RED));
                 return true;
             }
             if (set.contains(mat)) {
@@ -504,7 +520,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
                 p.sendMessage(Component.text("Предмет " + mat.name() + " убран из фильтра.", NamedTextColor.YELLOW));
             } else {
                 set.add(mat);
-                p.sendMessage(Component.text("Предмет " + mat.name() + " добавлен в фильтр (больше не будет подбираться).", NamedTextColor.GREEN));
+                p.sendMessage(Component.text("Предмет " + mat.name() + " добавлен в фильтр.", NamedTextColor.GREEN));
             }
             return true;
         }
@@ -531,7 +547,9 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
                 } catch (NumberFormatException ignored) {}
             }
             target.getInventory().addItem(createEnchantedBook(ce, lvl));
-            sender.sendMessage(Component.text("Книга " + ce.displayName + " выдана игроку " + target.getName(), NamedTextColor.GREEN));
+            sender.sendMessage(Component.text("Книга ", NamedTextColor.GREEN)
+                    .append(Component.text(ce.displayName, ce.color))
+                    .append(Component.text(" выдана игроку " + target.getName(), NamedTextColor.GREEN)));
             return true;
         }
         return false;
@@ -548,6 +566,16 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
                 return ids;
             }
             if (args.length == 4) return List.of("1", "2", "3");
+        }
+        if (command.getName().equalsIgnoreCase("setfilter") && args.length == 1) {
+            List<String> suggestions = new ArrayList<>(List.of("clear", "list"));
+            String prefix = args[0].toUpperCase();
+            for (Material m : Material.values()) {
+                if (m.isItem() && m.name().startsWith(prefix)) {
+                    suggestions.add(m.name().toLowerCase());
+                }
+            }
+            return suggestions;
         }
         return Collections.emptyList();
     }
