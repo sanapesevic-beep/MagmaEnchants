@@ -97,6 +97,27 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             }
             return false;
         }
+
+        public String getTargetsLabel() {
+            List<String> labels = new ArrayList<>();
+            for (String type : allowedTypes.split(",")) {
+                String label = switch (type) {
+                    case "pickaxe" -> "Кирка";
+                    case "shovel" -> "Лопата";
+                    case "axe" -> "Топор";
+                    case "hoe" -> "Мотыга";
+                    case "sword" -> "Меч";
+                    case "shears" -> "Ножницы";
+                    case "helmet" -> "Шлем";
+                    case "chestplate" -> "Нагрудник";
+                    case "leggings" -> "Штаны";
+                    case "boots" -> "Ботинки";
+                    default -> type;
+                };
+                if (!labels.contains(label)) labels.add(label);
+            }
+            return String.join(", ", labels);
+        }
     }
 
     private final Map<UUID, Set<Material>> playerFilters = new HashMap<>();
@@ -590,6 +611,9 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
 
                 String hint = getHintForLevel(ce, lvl);
                 lore.add(Component.text("  " + hint, NamedTextColor.DARK_GRAY)
+                        .decoration(TextDecoration.ITALIC, false));
+
+                lore.add(Component.text("  Предметы: " + ce.getTargetsLabel(), NamedTextColor.DARK_GRAY)
                         .decoration(TextDecoration.ITALIC, false));
             }
         }
