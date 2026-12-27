@@ -41,43 +41,45 @@ import java.util.*;
 public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
 
     public enum CustomEnchant {
-        TRENCH("trench", "Траншея", 2, "pickaxe,shovel"),
-        MAGNET("magnet", "Магнит", 1, "pickaxe,shovel,axe,hoe"),
-        MOB_MAGNET("mob_magnet", "Магнитчик", 1, "sword"),
-        LAVA_WALKER("lava_walker", "Лаваход", 1, "boots"),
-        FILTER("filter", "Фильтр", 1, "sword,pickaxe,axe,shovel,hoe"),
-        DROP_MULT("drop_mult", "Умножитель дропа", 3, "hoe"),
-        SMELTER("smelter", "Плавитель", 1, "pickaxe,shovel,axe"),
-        WARNER("warner", "Предупреждатель", 1, "pickaxe,shovel,axe,hoe"),
-        UNBREAKABLE("unbreakable", "Нерушимый", 1, "helmet,chestplate,leggings,boots"),
-        LAVA_LOVER("lava_lover", "Любитель лавы", 1, "helmet,chestplate,leggings,boots"),
-        NIGHT_VISION("night_vision", "Ночное зрение", 1, "helmet"),
-        HASTE("haste", "Спешка", 2, "pickaxe,shovel,axe"),
-        SPEED("speed", "Скоростной", 3, "boots"),
-        AUTO_PLANTER("auto_planter", "Авто-посадчик", 1, "hoe"),
-        EXPERIENCED("experienced", "Опытный", 3, "pickaxe"),
-        MOB_EXP("mob_exp", "Опытный мобства", 1, "sword"),
-        PATRON("patron", "Покровитель", 1, "sword"),
-        WITHER("wither", "Иссушитель", 1, "sword"),
-        STEEL_FRAME("steel_frame", "Стальной каркас", 3, "leggings"),
-        SLIPPERY_STEP("slippery_step", "Скользкий шаг", 2, "leggings"),
-        SAND_WALKER("sand_walker", "Песочный ход", 1, "boots"),
-        ANTI_FREEZE("anti_freeze", "Анти-заморозка", 1, "boots"),
-        SHOCK_ABSORBER("shock_absorber", "Амортизатор", 3, "chestplate"),
-        THERMOREGULATOR("thermoregulator", "Терморегулятор", 1, "chestplate"),
-        DOUBLE_SHEAR("double_shear", "Двойной стригун", 2, "shears"),
-        LUMBERJACK("lumberjack", "Дровосек", 3, "axe");
+        TRENCH("trench", "Траншея", 2, "pickaxe,shovel", "Копает область вокруг блока"),
+        MAGNET("magnet", "Магнит", 1, "pickaxe,shovel,axe,hoe", "Тянет дроп в инвентарь"),
+        MOB_MAGNET("mob_magnet", "Магнитчик", 1, "sword", "Тянет дроп с мобов в инвентарь"),
+        LAVA_WALKER("lava_walker", "Лаваход", 1, "boots", "Превращает лаву под ногами в обсидиан"),
+        FILTER("filter", "Фильтр", 1, "sword,pickaxe,axe,shovel,hoe", "Убирает дроп из /setfilter"),
+        DROP_MULT("drop_mult", "Умножитель дропа", 3, "hoe", "Шанс удвоить урожай"),
+        SMELTER("smelter", "Плавитель", 1, "pickaxe,shovel,axe", "Автопереплавка добытого"),
+        WARNER("warner", "Предупреждатель", 1, "pickaxe,shovel,axe,hoe", "Блокирует удар при <=3 прочности"),
+        UNBREAKABLE("unbreakable", "Нерушимый", 1, "helmet,chestplate,leggings,boots", "25% шанс не потратить прочность"),
+        LAVA_LOVER("lava_lover", "Любитель лавы", 1, "helmet,chestplate,leggings,boots", "Огнестойкость при ношении"),
+        NIGHT_VISION("night_vision", "Ночное зрение", 1, "helmet", "Постоянное ночное зрение"),
+        HASTE("haste", "Спешка", 2, "pickaxe,shovel,axe", "Ускоряет копание в руке"),
+        SPEED("speed", "Скоростной", 3, "boots", "Ускоряет передвижение"),
+        AUTO_PLANTER("auto_planter", "Авто-посадчик", 1, "hoe", "Пересаживает созревшие культуры"),
+        EXPERIENCED("experienced", "Опытный", 3, "pickaxe", "Увеличивает опыт с блоков"),
+        MOB_EXP("mob_exp", "Опытный мобства", 1, "sword", "Удваивает опыт с мобов"),
+        PATRON("patron", "Покровитель", 1, "sword", "Шанс наложить отравление"),
+        WITHER("wither", "Иссушитель", 1, "sword", "Шанс наложить иссушение"),
+        STEEL_FRAME("steel_frame", "Стальной каркас", 3, "leggings", "Снижает урон от снарядов"),
+        SLIPPERY_STEP("slippery_step", "Скользкий шаг", 2, "leggings", "Шанс снять негативные эффекты"),
+        SAND_WALKER("sand_walker", "Песочный ход", 1, "boots", "Сбрасывает обморожение в снегу"),
+        ANTI_FREEZE("anti_freeze", "Анти-заморозка", 1, "boots", "Убирает эффект заморозки"),
+        SHOCK_ABSORBER("shock_absorber", "Амортизатор", 3, "chestplate", "Снижает урон от взрывов"),
+        THERMOREGULATOR("thermoregulator", "Терморегулятор", 1, "chestplate", "Гасит огонь и режет урон от лавы"),
+        DOUBLE_SHEAR("double_shear", "Двойной стригун", 2, "shears", "Шанс x2 дропа, на шифте без траты"),
+        LUMBERJACK("lumberjack", "Дровосек", 3, "axe", "Рубит ствол без листвы");
 
         public final String id;
         public final String displayName;
         public final int maxLevel;
         public final String allowedTypes;
+        public final String description;
 
-        CustomEnchant(String id, String displayName, int maxLevel, String allowedTypes) {
+        CustomEnchant(String id, String displayName, int maxLevel, String allowedTypes, String description) {
             this.id = id;
             this.displayName = displayName;
             this.maxLevel = maxLevel;
             this.allowedTypes = allowedTypes;
+            this.description = description;
         }
 
         public static CustomEnchant byId(String id) {
@@ -284,8 +286,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             }
         }
     }
-
-    private List<Block> collectTreeLogs(Block start) {
+        private List<Block> collectTreeLogs(Block start) {
         List<Block> result = new ArrayList<>();
         Set<Location> visited = new HashSet<>();
         Queue<Block> queue = new ArrayDeque<>();
@@ -415,7 +416,8 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             }
         }
     }
-        @EventHandler
+
+    @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
         Player killer = event.getEntity().getKiller();
         if (killer == null) return;
@@ -536,8 +538,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             event.getInventory().setRepairCost(5);
         }
     }
-
-    public NamespacedKey getKey(CustomEnchant ce) {
+        public NamespacedKey getKey(CustomEnchant ce) {
         return new NamespacedKey(this, ce.id);
     }
 
@@ -586,9 +587,41 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
                 String roman = ce.maxLevel == 1 ? "" : " " + toRoman(lvl);
                 lore.add(Component.text(ce.displayName + roman, NamedTextColor.GRAY)
                         .decoration(TextDecoration.ITALIC, false));
+
+                String hint = getHintForLevel(ce, lvl);
+                lore.add(Component.text("  " + hint, NamedTextColor.DARK_GRAY)
+                        .decoration(TextDecoration.ITALIC, false));
             }
         }
         meta.lore(lore);
+    }
+
+    private String getHintForLevel(CustomEnchant ce, int lvl) {
+        if (ce == CustomEnchant.LUMBERJACK) {
+            int pct = lvl == 1 ? 30 : (lvl == 2 ? 70 : 100);
+            return "Ломает " + pct + "% ствола, листву не трогает";
+        }
+        if (ce == CustomEnchant.TRENCH) {
+            return lvl == 1 ? "Область 3x3x1" : "Область 3x3x2";
+        }
+        if (ce == CustomEnchant.STEEL_FRAME) {
+            return "-" + (lvl * 10) + "% урона от снарядов";
+        }
+        if (ce == CustomEnchant.SHOCK_ABSORBER) {
+            return "-" + (lvl * 12) + "% урона от взрывов";
+        }
+        if (ce == CustomEnchant.SLIPPERY_STEP) {
+            return lvl * 15 + "% шанс снять эффекты";
+        }
+        if (ce == CustomEnchant.DROP_MULT) {
+            int pct = lvl == 1 ? 20 : (lvl == 2 ? 50 : 75);
+            return pct + "% шанс x2 урожая";
+        }
+        if (ce == CustomEnchant.DOUBLE_SHEAR) {
+            int pct = lvl == 1 ? 35 : 70;
+            return pct + "% шанс x2, на шифте без износа";
+        }
+        return ce.description;
     }
 
     private String toRoman(int level) {
