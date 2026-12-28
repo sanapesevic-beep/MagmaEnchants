@@ -202,8 +202,7 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             p.setFireTicks(0);
         }
     }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Block block = event.getBlock();
         Player p = event.getPlayer();
@@ -307,7 +306,8 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
             }
         }
     }
-        private List<Block> collectTreeLogs(Block start) {
+
+    private List<Block> collectTreeLogs(Block start) {
         List<Block> result = new ArrayList<>();
         Set<Location> visited = new HashSet<>();
         Queue<Block> queue = new ArrayDeque<>();
@@ -555,6 +555,11 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         }
 
         if (changed) {
+            ItemMeta meta = result.getItemMeta();
+            if (meta != null) {
+                updateLore(meta, result.getType());
+                result.setItemMeta(meta);
+            }
             event.setResult(result);
             event.getInventory().setRepairCost(5);
         }
@@ -566,6 +571,10 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
     public int getEnchantLevel(ItemStack item, CustomEnchant ce) {
         if (item == null || !item.hasItemMeta()) return 0;
         return item.getItemMeta().getPersistentDataContainer().getOrDefault(getKey(ce), PersistentDataType.INTEGER, 0);
+    }
+
+    public boolean hasAnyCustomEnchant(ItemStack item) {
+        return !getAllEnchants(item).isEmpty();
     }
 
     public Map<CustomEnchant, Integer> getAllEnchants(ItemStack item) {
@@ -583,8 +592,28 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return;
         meta.getPersistentDataContainer().set(getKey(ce), PersistentDataType.INTEGER, level);
-        updateLore(meta);
+        updateLore(meta, item.getType());
         item.setItemMeta(meta);
+    }
+
+    public void removeCustomEnchant(ItemStack item, CustomEnchant ce) {
+        if (item == null || !item.hasItemMeta()) return;
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().remove(getKey(ce));
+        updateLore(meta, item.getType());
+        item.setItemMeta(meta);
+    }
+
+    public ItemStack clearCustomEnchants(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return item;
+        ItemMeta meta = item.getItemMeta();
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        for (CustomEnchant ce : CustomEnchant.values()) {
+            pdc.remove(getKey(ce));
+        }
+        meta.lore(null);
+        item.setItemMeta(meta);
+        return item;
     }
 
     public ItemStack createEnchantedBook(CustomEnchant ce, int level) {
@@ -594,30 +623,34 @@ public class MagmaEnchants extends JavaPlugin implements Listener, CommandExecut
         meta.displayName(Component.text("Книга зачарования: " + ce.displayName + roman, NamedTextColor.WHITE)
                 .decoration(TextDecoration.ITALIC, false));
         meta.getPersistentDataContainer().set(getKey(ce), PersistentDataType.INTEGER, level);
-        updateLore(meta);
+        updateLore(meta, Material.ENCHANTED_BOOK);
         book.setItemMeta(meta);
         return book;
     }
 
-    private void updateLore(ItemMeta meta) {
+    private void updateLore(ItemMeta meta, Material type) {
+        boolean isBook = (type == Material.ENCHANTED_BOOK);
         List<Component> lore = new ArrayList<>();
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
+
         for (CustomEnchant ce : CustomEnchant.values()) {
-            int lvl = pdc.getOrDefault(getKey(ce), PersistentDataType.INTEGER, 0);
-            if (lvl > 0) {
-                String roman = ce.maxLevel == 1 ? "" : " " + toRoman(lvl);
+            Integer lvl = pdc.get(getKey(ce), PersistentDataType.INTEGER);
+            if (lvl != null && lvl > 0) {
+                int clamped = Math.min(lvl, ce.maxLevel);
+                String roman = ce.maxLevel == 1 ? "" : " " + toRoman(clamped);
                 lore.add(Component.text(ce.displayName + roman, NamedTextColor.GRAY)
                         .decoration(TextDecoration.ITALIC, false));
 
-                String hint = getHintForLevel(ce, lvl);
-                lore.add(Component.text("  " + hint, NamedTextColor.DARK_GRAY)
-                        .decoration(TextDecoration.ITALIC, false));
-
-                lore.add(Component.text("  Предметы: " + ce.getTargetsLabel(), NamedTextColor.DARK_GRAY)
-                        .decoration(TextDecoration.ITALIC, false));
+                if (isBook) {
+                    lore.add(Component.text("  " + getHintForLevel(ce, clamped), NamedTextColor.DARK_GRAY)
+                            .decoration(TextDecoration.ITALIC, false));
+                    lore.add(Component.text("  Предметы: " + ce.getTargetsLabel(), NamedTextColor.DARK_GRAY)
+                            .decoration(TextDecoration.ITALIC, false));
+                }
             }
         }
-        meta.lore(lore);
+
+        meta.lore(lore.isEmpty() ? null : lore);
     }
 
     private String getHintForLevel(CustomEnchant ce, int lvl) {
